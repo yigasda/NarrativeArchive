@@ -25,6 +25,9 @@ export function selfNearMisses(text) {
 
 // days and months are capitalised but not names, and some sit one or two letters apart (Thursday / Tuesday, June / July)
 const CALENDAR_WORDS = new Set('Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December'.split(' '));
+// the same stem with a different ending is a different word, not a misspelling (Senate / Senator)
+const WORD_ENDINGS = /(?:ors?|ers?|es?|ed|ing|ions?|al|ic|ist|ism|y|ies)$/;
+const wordStem = w => w.replace(WORD_ENDINGS, '');
 export function selfNearMissesRaw(text) {
     const counts = new Map();
     // names only: a word that also shows up in lower case ("Sending" / "sending") is an ordinary word
@@ -40,6 +43,7 @@ export function selfNearMissesRaw(text) {
             if (o === w || o[0] !== w[0] || counts.get(o) <= counts.get(w)) continue;
             // a plural or possessive is not a misspelling
             if (o + 's' === w || w + 's' === o || o.startsWith(w) || w.startsWith(o)) continue;
+            if (wordStem(o).length >= 4 && wordStem(o) === wordStem(w)) continue;
             const d = editDistance(w, o, cap);
             if (d > 0 && d <= cap) { out.push({ word: w, like: o, n: counts.get(w), m: counts.get(o) }); break; }
         }
