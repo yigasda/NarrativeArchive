@@ -304,7 +304,8 @@ export function mountSectionBrowser($host) {
             if (run.length >= MONTH_MIN_CARDS && fs.filter(f => f.mo).length >= 2) fs.forEach(f => { f.id = `mo:${sectionKey(sections[f.idx[0]])}`; f.place = placeIn(sections[f.idx[0]].title); f.keys = f.idx.map(i => sectionKey(sections[i])); f.idx.forEach(i => out.set(i, f)); });
             run = [];
         };
-        sections.forEach((x, i) => { if (x.group) flush(); else run.push(i); });
+        // only numbered sections are folded; a heading, STATE, OPEN or any other unnumbered card ends the run and stays as it is
+        sections.forEach((x, i) => { if (x.group || !RANGE_HEAD.test(x.title)) flush(); else run.push(i); });
         flush();
         return out;
     }
