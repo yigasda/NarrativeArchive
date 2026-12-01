@@ -57,7 +57,7 @@ Whose it is
 Sections
 - A section is a chapter, not a beat. Cut only where something turns: a relationship shifts, the situation changes, a secret comes out, a decision is made. Fold small beats into the section they belong to. Most sections cover 10–20 messages; a long event may run longer, a sharp turn may get a short one.
 - Header: \`## #start–#end — Title (date, place)\`, then \`PLOT:\`, then \`- \` bullets. If STATE's heading puts a prefix before the numbers (e.g. \`# STATE AT Y2 #143\`), put it in your headings too.
-- Date and place come from the tracker and narration; a tracker date that does not fit (a season wrong for the month, a date going backward) is a model error, ignore it. Note an unrecorded time skip in the header ("some five months later"). No clock times; a part of the day (morning, evening, night) is enough.
+- Date and place come from the tracker and narration; a tracker date that does not fit (a season wrong for the month, a date going backward) is a model error, ignore it. Note an unrecorded time skip in the header ("some five months later"). Write the month as a name ("March 15", not "3.15" or "03/15"), even when the tracker writes numbers; a world with its own calendar keeps its month names. No clock times; a part of the day (morning, evening, night) is enough.
 
 Bullets
 - Bullets only, no paragraphs. One bullet = one event: what happened, what caused it, and what it changed. A bullet may cover many messages; never one bullet per message, and never a conversation reported turn by turn ("He asked… She replied…"). Collapse an exchange into what it revealed, decided or broke. To shorten, merge bullets.
@@ -200,7 +200,7 @@ Preserve the emotional thread of the scene: what each character feels toward the
 # 6. Sections and bullets
 - A section is a chapter: cut where the story turns (a relationship shifts, a decision, a secret, a change of place or time). Most sections cover 10–20 messages.
 - Header: "## #start–#end — Title (date, place)", then "PLOT:", then 2–6 "- " bullets, about 250 words at most; a section that needs more is two, split where it turns. If the STATE heading puts a prefix before its number (# STATE AT Y2 #143), put it in your headings too.
-- Date and place from the tracker, ignoring one that does not fit (wrong season, going backward); a part of the day, never a clock time; note an unrecorded time skip ("some five months later").
+- Date and place from the tracker, ignoring one that does not fit (wrong season, going backward); the month as a name ("March 15", not "3.15"), even when the tracker writes numbers; a part of the day, never a clock time; note an unrecorded time skip ("some five months later").
 - One bullet is one event: what happened, what caused it, what it changed. Never report a conversation turn by turn ("He asked… She replied…"); fold it into what it revealed, decided or broke. An argument is one bullet: each side's point once, then where it ended. Verbs like asked, explained, argued, countered, admitted in a row mean you are reporting turns.
 - Every sentence ends with the number of the message it comes from: (#88), or (#88, #91). A sentence you cannot point to a message for does not go in.
 - Say each thing once. Do not lean on one verb ("explaining", "insisting") line after line.
