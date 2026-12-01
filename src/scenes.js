@@ -339,6 +339,33 @@ ADD ## Group :: - a new thread
 DROP ## Group :: - a closed thread
 A list with nothing in it is (none). Nothing else.`;
 
+// an archive with no STATE / OPEN yet (a new chat): the first ones, written in full ({{to}}: the last message covered)
+export const STATE_NEW_SYS = `GOAL
+Write the archive's first STATE and OPEN from the new sections: where things stand at the end of them.
+
+YOU GET
+- <new_sections>: the story so far, already summarized, with message numbers.
+- <work_note> (sometimes): the user's own notes on this story. Follow it.
+
+RULES
+- STATE: what is true at #{{to}}. One "## Name" part per main character, then "## Relationships", then "## Current situation". Short lines. Only states and tendencies the sections alone do not make plain; do not retell events. A character's reading of something is marked as theirs.
+- Scope principles narrowly; use "tends to" or "since #n" instead of "now".
+- OPEN: threads still unresolved at #{{to}}, short; do not prescribe future actions. Group them under "## " headings when there are many.
+- Same language as the sections.
+
+OUTPUT
+# STATE AT #{{to}} (date, part of day, place)
+_True at #{{to}}. A character's reading marked as such is not canon._
+## <each character>
+## Relationships
+## Current situation
+# OPEN AT #{{to}}
+_Unresolved at #{{to}}; check recent messages before treating any as pending._
+Nothing else.`;
+
+// a change list as models write its heading ("## STATE CHANGES", "**STATE CHANGES**", "STATE CHANGES:"), made "# STATE CHANGES"
+export const normalChangeHeads = t => String(t || '').replace(/^[ \t]*(?:#{1,6}[ \t]*)?\**[ \t]*(STATE|OPEN)[ \t]+CHANGES[ \t]*\**[ \t]*:?[ \t]*\**[ \t]*$/gim, (_, k) => `# ${k.toUpperCase()} CHANGES`);
+
 // the compress instruction as <rules>: the raw log and STATE are sent apart from it
 export const rulesText = (p, from, to) => fillPrompt(p.text, { raw: '(given above in <raw_log>)', state: '(given above in <current_state>)', from: String(from), to: String(to), last_section: '', archive: '', recent: '' })
     .replace(/<raw_log[^>]*>\s*\(given above in <raw_log>\)\s*<\/raw_log>\s*/, '').replace(/<current_state>\s*\(given above in <current_state>\)\s*<\/current_state>\s*/, '');
@@ -385,16 +412,27 @@ export async function sceneCompress({ m, g, p, items, onStep = () => {}, memo = 
         doneTo = to;
     }
     if (!secs.length) return { text: '', dropped: 0, parts: chunks.length, done: 0, doneTo: null, error, grades: [] };
-    // STATE · OPEN once, from the new sections (skipped when the archive has none, or when a scene failed)
+    // STATE · OPEN once, from the new sections (not when a scene failed): change lists against the archive's, or, when it
+    // has none yet, the first blocks in full
     let changes = '';
-    if (tail && !error) {
+    if (!error) {
         onStep(chunks.length, chunks.length, items[0].i, doneTo, 'state');
+        const notes = `${note ? `\n\n<work_note>\n${note}\n</work_note>` : ''}${langBlock(m.text)}`;
         try {
-            const out = await ask(stateModel(), `<current_state>\n${tail}\n</current_state>\n\n<new_sections>\n${secs.join('\n\n')}\n</new_sections>${note ? `\n\n<work_note>\n${note}\n</work_note>` : ''}${langBlock(m.text)}`, STATE_SYS);
-            changes = String(out || '').replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
-            const at = changes.search(/^# (STATE|OPEN) CHANGES/m);
-            changes = at >= 0 ? changes.slice(at) : '';
-        } catch (e) { console.error('[NarrativeArchive] state changes', e); toastr.warning(`STATE·OPEN 변경을 못 받았어요 (${e?.message || e}) · 섹션만 넣고, STATE는 추가 창에서 그대로 남아요`, '장면별 압축'); }
+            if (tail) {
+                const out = await ask(stateModel(), `<current_state>\n${tail}\n</current_state>\n\n<new_sections>\n${secs.join('\n\n')}\n</new_sections>${notes}`, STATE_SYS);
+                changes = normalChangeHeads(String(out || '').replace(/^```[a-z]*\n?|```\s*$/g, '').trim());
+                const at = changes.search(/^# (STATE|OPEN) CHANGES/m);
+                changes = at >= 0 ? changes.slice(at) : '';
+                if (!changes) toastr.warning('STATE·OPEN 변경 목록을 못 읽었어요 · 섹션만 넣고, STATE는 그대로 남아요', '장면별 압축');
+            } else {
+                const out = await ask(stateModel(), `<new_sections>\n${secs.join('\n\n')}\n</new_sections>${notes}`, STATE_NEW_SYS.split('{{to}}').join(String(doneTo)));
+                const full = String(out || '').replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
+                const at = full.search(/^# STATE\b/m);
+                changes = at >= 0 ? full.slice(at).trim() : '';
+                if (!changes) toastr.warning('STATE·OPEN을 못 읽었어요 · 섹션만 넣어요', '장면별 압축');
+            }
+        } catch (e) { console.error('[NarrativeArchive] state changes', e); toastr.warning(`STATE·OPEN을 못 받았어요 (${e?.message || e}) · 섹션만 넣고, STATE는 추가 창에서 그대로 남아요`, '장면별 압축'); }
     }
     const text = `${secs.join('\n\n')}${changes ? `\n\n---\n${changes}` : ''}`;
     return { text, dropped: 0, parts: chunks.length, done: secs.length, doneTo, error, grades: [], scenes: chunks.map(c => [c[0].i, c[c.length - 1].i]) };
