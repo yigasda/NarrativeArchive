@@ -31,6 +31,25 @@ export const TIME_WORDS = [
 export const NUM_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, several: 3, some: 0 };
 export const UNIT_KO = { day: '일', week: '주', month: '개월', year: '년' };
 
+// a date written in numbers, in a heading's "(…)": "3.15", "3/15", "3.15–3.17", "3.15–17", "2026-03-15". Month first, as
+// Korean writes it; a first number over 12 can only be a day, so "23.11." reads as 23 November. Times ("21:30"), decimals
+// inside longer numbers and impossible dates are not dates. → { m: 1–12, d, m2, d2, label } or null
+export function numericDate(text) {
+    const s = String(text || '');
+    const ok = (m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31;
+    const iso = s.match(/(?<![\d.:/])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d:])/);
+    if (iso && ok(+iso[2], +iso[3])) return { m: +iso[2], d: +iso[3], m2: +iso[2], d2: +iso[3], label: iso[0] };
+    const mt = s.match(/(?<![\d.:/#])(\d{1,2})[./](\d{1,2})\.?(?:\s*[–—~-]\s*(?:(\d{1,2})[./])?(\d{1,2})\.?)?(?![\d:%]|[./]\d)/);
+    if (!mt) return null;
+    let [a, b] = [+mt[1], +mt[2]], [a2, b2] = [mt[3] ? +mt[3] : null, mt[4] ? +mt[4] : null];
+    // day first when the first number can't be a month
+    const flip = a > 12 && b <= 12;
+    if (flip) { [a, b] = [b, a]; if (a2 !== null) [a2, b2] = [b2, a2]; }
+    const m2 = a2 ?? a, d2 = a2 !== null ? b2 : b2 ?? b;
+    if (!ok(a, b) || !ok(m2, d2)) return null;
+    return { m: a, d: b, m2, d2, label: mt[0].trim() };
+}
+
 // date bits from one heading
 export function headingDate(title, cals = calendars()) {
     const paren = (title.match(/\(([^()]*)\)\s*(?:\[[^\]]*\])?\s*$/) || [, ''])[1];
@@ -50,6 +69,12 @@ export function headingDate(title, cals = calendars()) {
         const m2 = mt[3] ? idx(mt[3]) : m1, d2 = mt[4] ? Number(mt[4]) : d1;
         date = { cal: ci, m: m1, d: d1, m2, d2, label: mt[0].replace(/\s+/g, ' ') };
         break;
+    }
+    if (!date) {
+        // written in numbers: on the calendar of January…December (or 1월…12월)
+        const n = numericDate(text);
+        const ci = n ? cals.findIndex(c => c.length === 12 && c[0].some(x => /^jan/i.test(x) || x === '1월')) : -1;
+        if (n && ci >= 0) date = { cal: ci, m: n.m - 1, d: n.d, m2: n.m2 - 1, d2: n.d2, label: n.label };
     }
     if (!date) {
         // a month alone: "(month of Tybi)"

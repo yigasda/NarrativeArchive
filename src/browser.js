@@ -1,5 +1,6 @@
 // The archive tab: section cards (list and timeline).
 
+import { numericDate } from './calendar.js';
 import { commitText, getMeta, globalSettings, saveGlobal, saveMeta } from './core.js';
 import { digestedKeys, openDigest } from './digest.js';
 import { fillFade, layersOf, openLayers, setFadeForce } from './fade.js';
@@ -24,7 +25,7 @@ const MONTH_RE = /\b(January|February|March|April|May|June|July|August|September
 const MONTH_N = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 const TIME_WORD = /^(?:early |late )?(?:morning|noon|afternoon|evening|night|midnight|dawn|dusk|day|later)$/i;
 const parenOf = t => (String(t).match(/\(([^()]*)\)\s*(?:\[[^\]]*\])?\s*$/) || [])[1] || '';
-export const monthIn = t => { const mt = parenOf(t).match(MONTH_RE); return mt ? (mt[2] ? Number(mt[2]) : MONTH_N[mt[1].slice(0, 3).toLowerCase()]) : 0; };
+export const monthIn = t => { const p = parenOf(t), mt = p.match(MONTH_RE); return mt ? (mt[2] ? Number(mt[2]) : MONTH_N[mt[1].slice(0, 3).toLowerCase()]) : numericDate(p)?.m || 0; };
 export const placeIn = t => { const last = parenOf(t).split('→')[0].split(',').map(x => x.trim()).filter(Boolean).pop() || ''; return /\d/.test(last) || TIME_WORD.test(last) || MONTH_RE.test(last) ? '' : last; };
 
 export function mountSectionBrowser($host) {
