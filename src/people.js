@@ -422,14 +422,15 @@ export async function openPeople() {
 
     // ---- 도감: a strip of faces, the chosen one's profile
     const book = () => {
-        const names = data.names;
+        const names = data.names, hidNames = peopleList(m).filter(n => hiddenSet().has(nameKey(n)));
         sel = names.includes(sel) ? sel : names[0] || null;
         const strip = `
           <div class="na_pb_strip">
             ${names.map(n => `<button type="button" class="na_pb_pick ${n === sel ? 'on' : ''}" data-n="${esc(n)}">${faceHtml(n, 52)}<span>${esc(n)}</span></button>`).join('')}
             <button type="button" class="na_pb_addbtn" aria-label="인물 넣기" title="인물 넣기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           </div>
-          <div class="na_people_add" ${adding ? '' : 'hidden'}><input type="text" class="text_pole na_people_name" placeholder="인물 이름 (예: Nephthys)" enterkeyhint="done"><button type="button" class="na_btn na_small na_people_addbtn">추가</button></div>`;
+          <div class="na_people_add" ${adding ? '' : 'hidden'}><input type="text" class="text_pole na_people_name" placeholder="인물 이름 (예: Nephthys)" enterkeyhint="done"><button type="button" class="na_btn na_small na_people_addbtn">추가</button></div>
+          ${hidNames.length ? `<div class="na_v2_chips na_pb_hidrow"><button type="button" class="na_pb_hidtoggle ${showHidden ? 'on' : ''}">숨긴 인물 ${hidNames.length}</button>${showHidden ? hidNames.map(n => `<button type="button" class="na_pb_unhide" data-k="${esc(nameKey(n))}" title="다시 보이기">${esc(n)} 보이기</button>`).join('') : ''}</div>` : ''}`;
         if (!sel) return `${strip}<div class="na_empty">STATE에 "## 이름" 인물이 없어요. + 로 인물을 넣어 주세요.</div>`;
         const p = data.people.get(sel);
         const extra = (m.people || []).some(x => nameKey(x) === nameKey(sel)) && !castNames(m).some(x => nameKey(x) === nameKey(sel));
@@ -471,7 +472,7 @@ export async function openPeople() {
               <span class="na_pb_faceacts">
                 ${stFace(sel) && st ? '<button type="button" class="na_linkbtn na_face_st">실리 아바타로</button>' : ''}
                 ${st !== 'none' && faceOf(sel) ? '<button type="button" class="na_linkbtn na_face_none">얼굴 빼기</button>' : ''}
-                ${extra ? '<button type="button" class="na_linkbtn na_person_del">목록에서 빼기</button>' : ''}
+                <button type="button" class="na_linkbtn na_person_del">목록에서 빼기</button>
               </span>
               ${coverOpen ? `
               <div class="na_pb_covers" role="group" aria-label="배경색">
@@ -606,8 +607,13 @@ export async function openPeople() {
             </button>`).join('')}</div>`;
     };
 
+    // 숨긴 인물 (m.peopleHidden, name keys): left out of 도감 only; STATE and the phone keep them
+    const hiddenSet = () => new Set(Array.isArray(m.peopleHidden) ? m.peopleHidden : []);
+    let showHidden = false;
     const draw = () => {
         data = peopleData(m);
+        const hid = hiddenSet();
+        if (hid.size) data = { ...data, names: data.names.filter(n => !hid.has(nameKey(n))), pairs: data.pairs.filter(q => !hid.has(nameKey(q.a)) && !hid.has(nameKey(q.b))) };
         $root.find('.na_people_tabs button').each(function () { $(this).toggleClass('on', this.dataset.v === view).attr('aria-selected', this.dataset.v === view); });
         $root.find('.na_people_body').attr('data-view', view).html(view === 'book' ? book() : view === 'map' ? map() : temp());
     };
@@ -697,13 +703,24 @@ export async function openPeople() {
     });
     $root.on('click', '.na_person_del', async () => {
         const k = nameKey(sel);
+        // added by hand: out of the list; from STATE: hidden here (STATE is left as it is)
+        if (castNames(m).some(x => nameKey(x) === k)) m.peopleHidden = [...new Set([...(Array.isArray(m.peopleHidden) ? m.peopleHidden : []), k])];
         m.people = (m.people || []).filter(x => nameKey(x) !== k);
         sel = null;
+        await saveMeta(); draw();
+    });
+    $root.on('click', '.na_pb_hidtoggle', () => { showHidden = !showHidden; draw(); });
+    $root.on('click', '.na_pb_unhide', async function () {
+        const k = this.dataset.k;
+        m.peopleHidden = (Array.isArray(m.peopleHidden) ? m.peopleHidden : []).filter(x => x !== k);
+        if (!m.peopleHidden.length) { delete m.peopleHidden; showHidden = false; }
+        sel = peopleList(m).find(n => nameKey(n) === k) || sel;
         await saveMeta(); draw();
     });
     const add = async () => {
         const v = String($root.find('.na_people_name').val() || '').trim();
         if (!v) return;
+        if (hiddenSet().has(nameKey(v))) { m.peopleHidden = m.peopleHidden.filter(x => x !== nameKey(v)); sel = peopleList(m).find(n => nameKey(n) === nameKey(v)) || v; adding = false; await saveMeta(); return draw(); }
         if (data.names.some(n => nameKey(n) === nameKey(v))) return toastr.info('이미 있는 인물이에요.');
         m.people = [...(Array.isArray(m.people) ? m.people : []), v];
         sel = v; adding = false;
