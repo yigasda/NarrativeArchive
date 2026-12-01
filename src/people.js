@@ -62,12 +62,23 @@ export function stPersonaList() {
     const c = ctx(), per = c.powerUserSettings?.personas || {}, des = c.powerUserSettings?.persona_descriptions || {}, cur = stPersonas?.user_avatar;
     return Object.keys(per).map(f => ({ id: f, name: String(per[f] || ''), title: String(des[f]?.title || ''), src: `/thumbnail?type=persona&file=${encodeURIComponent(f)}`, cur: f === cur })).sort((a, b) => a.name.localeCompare(b.name));
 }
+// "Adrian" and "Adrian von Eisenberg" are one person: the same name, or one is the other plus more words
+export const nameLoose = (a, b) => { const x = nameKey(a), y = nameKey(b); return !!x && !!y && (x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `)); };
+// the one entry whose name is exactly this, else the only one it loosely matches (two "Adrian …" cards: neither)
+export function looseOne(list, name, nameOf) {
+    const k = nameKey(name);
+    const exact = list.find(x => nameKey(nameOf(x)) === k);
+    if (exact !== undefined) return exact;
+    const near = list.filter(x => nameLoose(nameOf(x), name));
+    return near.length === 1 ? near[0] : undefined;
+}
+
 export function stFace(name, big = false) {
     const c = ctx(), k = nameKey(name);
-    const ch = (c.characters || []).find(x => nameKey(x?.name) === k);
-    if (ch?.avatar && ch.avatar !== 'none') return big ? `/characters/${encodeURIComponent(ch.avatar)}` : `/thumbnail?type=avatar&file=${encodeURIComponent(ch.avatar)}`;
+    const ch = looseOne((c.characters || []).filter(x => x?.avatar && x.avatar !== 'none'), name, x => x?.name);
+    if (ch) return big ? `/characters/${encodeURIComponent(ch.avatar)}` : `/thumbnail?type=avatar&file=${encodeURIComponent(ch.avatar)}`;
     const per = c.powerUserSettings?.personas || {}, cur = stPersonas?.user_avatar;
-    const f = cur && per[cur] !== undefined && nameKey(c.name1) === k ? cur : Object.keys(per).find(f => nameKey(per[f]) === k);
+    const f = cur && per[cur] !== undefined && nameKey(c.name1) === k ? cur : looseOne(Object.keys(per), name, f => per[f]);
     return f ? (big ? `/User%20Avatars/${encodeURIComponent(f)}` : `/thumbnail?type=persona&file=${encodeURIComponent(f)}`) : '';
 }
 
@@ -212,7 +223,15 @@ export function principals(m, names = peopleList(m)) {
 export function peopleData(m) {
     const names = peopleList(m);
     const leads = principals(m, names);
-    const res = names.map(n => ({ n, re: nameRe(n), first: n.split(/\s+/)[0] }));
+    // a full name ("Adrian von Eisenberg") is also found by its first name, which is what the sections mostly use,
+    // unless someone else in the list shares that first name
+    const firstOf = n => n.split(/\s+/)[0];
+    const res = names.map(n => {
+        const first = firstOf(n);
+        const alone = first !== n && first.length >= 3 && !names.some(o => o !== n && firstOf(o) === first);
+        const re = nameRe(n), alt = alone ? nameRe(first) : null;
+        return { n, re: { test: s => re.test(s) || !!alt?.test(s) } };
+    });
     const text = String(m.text || '');
     const secs = parseSections(text).filter(s => !s.group && RANGE_HEAD.test(s.title));
     const { per, shared } = stateParts(m);
