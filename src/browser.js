@@ -292,16 +292,18 @@ export function mountSectionBrowser($host) {
     $list.on('click', '.na_ref_chip', function (e) { e.stopPropagation(); focus(Number(this.dataset.start)); });
 
     // a long run of cards (list view) is folded by the month in its titles; a title with no month joins the one
-    // before. Only where a run holds 2+ months and enough cards; the newest month starts open.
+    // before. Only where the archive holds enough numbered cards (counted over the whole archive, so a short new part
+    // folds like the long one before it) and the run holds 2+ months; the newest month starts open.
     const MONTH_MIN_CARDS = 12;
     function monthFolders(sections) {
+        const enough = sections.filter(x => !x.group && RANGE_HEAD.test(x.title)).length >= MONTH_MIN_CARDS;
         const out = new Map(); // card index → folder
         let run = [];
         const flush = () => {
             const fs = [];
             let mo = 0;
             for (const i of run) { const n = monthIn(sections[i].title) || mo; if (!fs.length || (n && n !== mo)) fs.push({ mo: n, idx: [] }); if (n) mo = n; fs[fs.length - 1].idx.push(i); }
-            if (run.length >= MONTH_MIN_CARDS && fs.filter(f => f.mo).length >= 2) fs.forEach(f => { f.id = `mo:${sectionKey(sections[f.idx[0]])}`; f.place = placeIn(sections[f.idx[0]].title); f.keys = f.idx.map(i => sectionKey(sections[i])); f.idx.forEach(i => out.set(i, f)); });
+            if (enough && fs.filter(f => f.mo).length >= 2) fs.forEach(f => { f.id = `mo:${sectionKey(sections[f.idx[0]])}`; f.place = placeIn(sections[f.idx[0]].title); f.keys = f.idx.map(i => sectionKey(sections[i])); f.idx.forEach(i => out.set(i, f)); });
             run = [];
         };
         // only numbered sections are folded; a heading, STATE, OPEN or any other unnumbered card ends the run and stays as it is
